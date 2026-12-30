@@ -1,0 +1,12 @@
+{
+  "name": "@odskit/react-native",
+  "version": "0.1.0",
+  "description": "Open Device Signal Kit (ODS-Kit) React Native JSI SDK with behavioral biometrics and AttestKit binding",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "scripts": {
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=80 test/*.test.mjs"
+  }
+}

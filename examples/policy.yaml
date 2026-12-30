@@ -1,0 +1,34 @@
+version: 1
+defaults:
+  enforcement: enforce
+  missing_telemetry: reject
+  require_attest_binding: false
+  max_telemetry_age_seconds: 120
+  lsh_max_hamming_distance: 14
+  multi_account_24h_threshold: 3
+  reinstall_30d_threshold: 3
+
+actions:
+  - name: wire_transfer_submit
+    method: POST
+    path_prefix: /v1/transfers
+    enforcement: enforce
+    require_attest_binding: true
+    step_up_at_score: 40
+    scam_warning_threshold: 0.60
+    block_at_score: 78
+
+  - name: login
+    method: POST
+    path_prefix: /v1/auth/login
+    enforcement: enforce
+    step_up_at_score: 45
+    scam_warning_threshold: 0.70
+    block_at_score: 80
+
+  - name: promo_claim
+    method: POST
+    path_prefix: /v1/promos/claim
+    enforcement: enforce
+    step_up_at_score: 35
+    block_at_score: 65

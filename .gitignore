@@ -1,0 +1,19 @@
+# C++20 CMake & Coverage artifacts
+core/build/
+*.gcno
+*.gcda
+*.gcov
+
+# Go artifacts
+engine-go/coverage.out
+engine-go/odskit
+engine-go/odskit-test-bin
+
+# Mobile SDK build artifacts
+sdks/ios/.build/
+sdks/android/.gradle/
+sdks/android/build/
+sdks/android/core/build/
+sdks/react-native/node_modules/
+sdks/flutter/.dart_tool/
+sdks/flutter/build/

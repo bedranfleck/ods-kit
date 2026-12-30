@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ods-kit.dev/schemas/v1/telemetry-payload.schema.json",
+  "title": "ODSKitTelemetryPayload",
+  "description": "Logical schema of the encrypted CBOR telemetry payload defined in spec/telemetry-wire-format.md.",
+  "type": "object",
+  "required": ["frame_nonce_hex", "action", "sdk_version", "os_type", "hardware", "integrity", "behavioral", "context"],
+  "properties": {
+    "frame_nonce_hex": { "type": "string", "minLength": 32, "maxLength": 32 },
+    "action": { "type": "string" },
+    "sdk_version": { "type": "string" },
+    "os_type": { "type": "string", "enum": ["ios", "android", "harmonyos"] },
+    "os_version": { "type": "string" },
+    "hardware": {
+      "type": "object",
+      "properties": {
+        "simhash_hex": { "type": "string", "minLength": 32, "maxLength": 32 },
+        "device_model": { "type": "string" },
+        "cpu_cores": { "type": "integer", "minimum": 1 },
+        "ram_mb_bucket": { "type": "integer" },
+        "storage_gb_bucket": { "type": "integer" },
+        "screen_width": { "type": "integer" },
+        "screen_height": { "type": "integer" },
+        "refresh_hz": { "type": "integer" },
+        "gpu_renderer": { "type": "string" },
+        "timezone_offset_min": { "type": "integer" },
+        "locale": { "type": "string" }
+      }
+    },
+    "anchors": {
+      "type": "object",
+      "properties": {
+        "keychain_or_blockstore_id": { "type": "string" },
+        "drm_device_id": { "type": "string" },
+        "vendor_id": { "type": "string" }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "required": ["flags", "libc_syscall_consistent"],
+      "properties": {
+        "flags": { "type": "integer", "minimum": 0 },
+        "libc_syscall_consistent": { "type": "boolean" }
+      }
+    },
+    "behavioral": {
+      "type": "object",
+      "properties": {
+        "touch_count": { "type": "integer" },
+        "swipe_count": { "type": "integer" },
+        "keystroke_count": { "type": "integer" },
+        "velocity_p50": { "type": "number" },
+        "velocity_p90": { "type": "number" },
+        "jerk_p90": { "type": "number" },
+        "jerk_std": { "type": "number" },
+        "chord_to_arc_mean": { "type": "number" },
+        "contact_area_std": { "type": "number" },
+        "tap_dwell_p50_ms": { "type": "number" },
+        "tap_dwell_std_ms": { "type": "number" },
+        "touch_imu_correlation": { "type": "number" },
+        "imu_noise_floor_rad_s": { "type": "number" },
+        "tremor_energy_8_12hz": { "type": "number" },
+        "key_hold_p50_ms": { "type": "number" },
+        "key_flight_p50_ms": { "type": "number" },
+        "key_flight_std_ms": { "type": "number" },
+        "backspace_ratio": { "type": "number" },
+        "paste_sensitive_count": { "type": "integer" },
+        "autofill_count": { "type": "integer" },
+        "programmatic_injection_count": { "type": "integer" },
+        "embedding_32": {
+          "type": "array",
+          "minItems": 32,
+          "maxItems": 32,
+          "items": { "type": "number" }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "voice_call_active": { "type": "boolean" },
+        "screen_captured": { "type": "boolean" },
+        "app_switch_count_60s": { "type": "integer" },
+        "session_duration_ms": { "type": "integer" },
+        "hesitation_ms": { "type": "integer" }
+      }
+    }
+  }
+}

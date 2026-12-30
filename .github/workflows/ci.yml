@@ -1,0 +1,57 @@
+name: CI & Strict >=80% Coverage Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  cpp-core-coverage:
+    name: C++20 Core Tests & >=80% Coverage Gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build C++20 Core with Coverage
+        run: |
+          cmake -S core -B core/build -DODSKIT_ENABLE_COVERAGE=ON
+          cmake --build core/build -j
+          ctest --test-dir core/build --output-on-failure
+      - name: Enforce >=80% Per-File & Total C++20 Coverage
+        run: python3 scripts/check-cpp-coverage.py
+
+  go-engine-coverage:
+    name: Go Risk Engine Race Tests & >=80% Coverage Gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - name: Enforce >=80% Per-Package & Total Go Coverage
+        run: python3 scripts/check-go-coverage.py
+
+  react-native-coverage:
+    name: React Native SDK Tests & >=80% Coverage Gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run Node Test Coverage Gate (>=80% lines/branches/functions)
+        run: npm --prefix sdks/react-native test
+
+  e2e-ffi-to-go:
+    name: End-to-End C++20 FFI -> Go OpenAPI Verification
+    needs: [cpp-core-coverage, go-engine-coverage]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - name: Build C++20 FFI & Run Live E2E Verification
+        run: |
+          cmake -S core -B core/build
+          cmake --build core/build -j
+          python3 scripts/e2e-ffi-to-go-test.py

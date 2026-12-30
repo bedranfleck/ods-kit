@@ -1,0 +1,4 @@
+module ODSKitCCore {
+    header "odskit/odskit_c.h"
+    export *
+}

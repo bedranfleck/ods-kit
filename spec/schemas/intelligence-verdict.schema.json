@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ods-kit.dev/schemas/v1/intelligence-verdict.schema.json",
+  "title": "IntelligenceVerdict",
+  "description": "Normalized device intelligence, identity graph, and behavioral biometrics risk verdict emitted by ODS-Kit.",
+  "type": "object",
+  "required": [
+    "evaluation_id",
+    "action",
+    "enforced",
+    "risk_score",
+    "risk_tier",
+    "action_hint",
+    "reason_codes",
+    "device",
+    "behavioral",
+    "evaluated_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "evaluation_id": { "type": "string" },
+    "action": { "type": "string" },
+    "enforced": { "type": "boolean" },
+    "risk_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "risk_tier": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    },
+    "action_hint": {
+      "type": "string",
+      "enum": ["ALLOW", "STEP_UP_AUTH", "STEP_UP_SCAM_WARNING", "REVIEW", "BLOCK"]
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+      "uniqueItems": true
+    },
+    "attestation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tier": { "type": "string" },
+        "provider": { "type": "string" },
+        "key_id": { "type": "string" },
+        "hardware_backed": { "type": "boolean" },
+        "device_integrity": { "type": "string" }
+      }
+    },
+    "device": {
+      "type": "object",
+      "required": [
+        "device_id",
+        "match_method",
+        "match_confidence",
+        "reputation",
+        "reinstall_count_30d",
+        "distinct_subjects_24h",
+        "distinct_subjects_7d",
+        "runtime_threats"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "device_id": { "type": "string" },
+        "match_method": {
+          "type": "string",
+          "enum": ["ATTESTED_KEY_ID", "PERSISTENT_ANCHOR", "FUZZY_HARDWARE_LSH", "NEW_DEVICE"]
+        },
+        "match_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "reputation": {
+          "type": "string",
+          "enum": ["TRUSTED", "NEUTRAL", "SUSPICIOUS", "BLOCKLISTED"]
+        },
+        "os_type": { "type": "string" },
+        "device_model": { "type": "string" },
+        "reinstall_count_30d": { "type": "integer", "minimum": 0 },
+        "distinct_subjects_24h": { "type": "integer", "minimum": 0 },
+        "distinct_subjects_7d": { "type": "integer", "minimum": 0 },
+        "runtime_threats": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "behavioral": {
+      "type": "object",
+      "required": [
+        "human_physicality_score",
+        "touch_imu_correlation",
+        "bot_or_rat_probability",
+        "subject_familiarity_score",
+        "profile_maturity",
+        "scam_coercion_score"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "human_physicality_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "touch_imu_correlation": { "type": "number", "minimum": -1, "maximum": 1 },
+        "bot_or_rat_probability": { "type": "number", "minimum": 0, "maximum": 1 },
+        "subject_familiarity_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "profile_maturity": {
+          "type": "string",
+          "enum": ["ANONYMOUS", "LEARNING", "ENROLLED"]
+        },
+        "scam_coercion_score": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "correlation_id": { "type": "string" },
+    "evaluated_at": { "type": "string", "format": "date-time" }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ods-kit.dev/schemas/v1/risk-policy.schema.json",
+  "title": "ODSKitRiskPolicy",
+  "description": "Declarative YAML/JSON route and action risk policy configuration for ODS-Kit.",
+  "type": "object",
+  "required": ["version", "defaults", "actions"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "defaults": {
+      "type": "object",
+      "required": ["enforcement", "max_telemetry_age_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "enforcement": { "type": "string", "enum": ["shadow", "enforce"] },
+        "missing_telemetry": { "type": "string", "enum": ["allow_legacy", "reject"] },
+        "require_attest_binding": { "type": "boolean" },
+        "max_telemetry_age_seconds": { "type": "integer", "minimum": 5, "maximum": 600 },
+        "lsh_max_hamming_distance": { "type": "integer", "minimum": 0, "maximum": 32 },
+        "multi_account_24h_threshold": { "type": "integer", "minimum": 2 },
+        "reinstall_30d_threshold": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "block_at_score", "step_up_at_score"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "method": { "type": "string" },
+          "path_prefix": { "type": "string" },
+          "enforcement": { "type": "string", "enum": ["shadow", "enforce"] },
+          "require_attest_binding": { "type": "boolean" },
+          "step_up_at_score": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "scam_warning_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+          "block_at_score": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      }
+    }
+  }
+}

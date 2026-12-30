@@ -1,0 +1,459 @@
+openapi: 3.1.0
+info:
+  title: ODS-Kit (Open Device Signal Kit) API
+  version: 0.1.0
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+  description: |
+    Open-source, self-hostable mobile device intelligence, identity graph, and passive
+    behavioral biometrics API. Designed for standalone use or native cryptographic
+    composition with AttestKit (github.com/bedranfleck/attest-kit).
+servers:
+  - url: https://signals.example.com
+paths:
+  /v1/evaluate:
+    post:
+      operationId: evaluateSignals
+      summary: Unseal device & behavioral telemetry, fuse AttestKit verdict, and compute risk decision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+      responses:
+        '200':
+          description: Intelligence verdict computed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntelligenceVerdict'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v1/tokens:
+    post:
+      operationId: mintSignalToken
+      summary: Edge-collector endpoint returning a short-lived ES256 signed verdict JWT
+      parameters:
+        - $ref: '#/components/parameters/XODSTelemetry'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Signed intelligence token minted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v1/feedback:
+    post:
+      operationId: recordFeedback
+      summary: Report ground-truth authentication or fraud outcome to update reputation & behavioral centroids
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '200':
+          description: Feedback applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v1/devices/{device_id}:
+    get:
+      operationId: getDeviceRecord
+      summary: Retrieve device graph record, linked hardware keys, velocity counters, and threat history
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Device record found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceRecord'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /v1/subjects/{subject_hash}:
+    delete:
+      operationId: deleteSubjectProfile
+      summary: Erase behavioral biometric profile and subject associations (GDPR / LGPD / CCPA erasure)
+      parameters:
+        - name: subject_hash
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Subject behavioral profile erased
+
+  /.well-known/jwks.json:
+    get:
+      operationId: getJWKS
+      summary: Public ES256 JSON Web Key Set for stateless verdict token verification
+      responses:
+        '200':
+          description: JWKS document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JWKS'
+
+  /healthz:
+    get:
+      operationId: healthCheck
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+
+components:
+  parameters:
+    XODSTelemetry:
+      name: X-ODS-Telemetry
+      in: header
+      required: false
+      description: Base64url-unpadded HPKE sealed telemetry frame (odskit-hpke-v1).
+      schema:
+        type: string
+
+  responses:
+    ErrorResponse:
+      description: Standardized ODS-Kit error envelope
+      headers:
+        X-ODS-Error:
+          schema:
+            $ref: '#/components/schemas/ErrorCode'
+        X-ODS-Correlation-Id:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - MISSING_TELEMETRY
+        - INVALID_ENVELOPE
+        - AAD_BINDING_MISMATCH
+        - TELEMETRY_EXPIRED
+        - TELEMETRY_REPLAYED
+        - POLICY_BLOCKED
+        - NOT_FOUND
+        - RATE_LIMITED
+
+    ErrorEnvelope:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+        correlation_id:
+          type: string
+
+    EvaluateRequest:
+      type: object
+      required: [telemetry, app_id]
+      additionalProperties: false
+      properties:
+        telemetry:
+          type: string
+          description: Base64url-unpadded odskit-hpke-v1 sealed frame.
+        app_id:
+          type: string
+          description: Application identifier (TEAMID.bundleID on iOS, packageName on Android).
+        subject_hash:
+          type: string
+          description: Pseudonymous SHA-256 hash of user/account ID for velocity & personal behavioral profile matching.
+        ip_address:
+          type: string
+          description: Client IP observed at edge gateway (optional, used for IP velocity).
+        attest_verdict:
+          type: object
+          description: Optional verified AttestKit TrustVerdict JSON object chained from AttestKit.
+          additionalProperties: true
+
+    TokenRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        telemetry:
+          type: string
+        app_id:
+          type: string
+        subject_hash:
+          type: string
+
+    TokenResponse:
+      type: object
+      required: [signal_token, expires_at, verdict]
+      properties:
+        signal_token:
+          type: string
+        expires_at:
+          type: integer
+          format: int64
+        verdict:
+          $ref: '#/components/schemas/IntelligenceVerdict'
+
+    FeedbackRequest:
+      type: object
+      required: [evaluation_id, outcome]
+      additionalProperties: false
+      properties:
+        evaluation_id:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - STEP_UP_PASSED
+            - LEGITIMATE_CONFIRMED
+            - CONFIRMED_ATO
+            - CONFIRMED_APP_SCAM
+            - PROMO_ABUSE_BAN
+            - BOT_CONFIRMED
+
+    FeedbackResponse:
+      type: object
+      required: [evaluation_id, profile_updated, device_reputation]
+      properties:
+        evaluation_id:
+          type: string
+        profile_updated:
+          type: boolean
+        device_reputation:
+          type: string
+          enum: [TRUSTED, NEUTRAL, SUSPICIOUS, BLOCKLISTED]
+
+    RiskTier:
+      type: string
+      enum: [LOW, MEDIUM, HIGH, CRITICAL]
+
+    ActionHint:
+      type: string
+      enum:
+        - ALLOW
+        - STEP_UP_AUTH
+        - STEP_UP_SCAM_WARNING
+        - REVIEW
+        - BLOCK
+
+    IntelligenceVerdict:
+      type: object
+      required:
+        - evaluation_id
+        - action
+        - enforced
+        - risk_score
+        - risk_tier
+        - action_hint
+        - reason_codes
+        - device
+        - behavioral
+        - evaluated_at
+      properties:
+        evaluation_id:
+          type: string
+        action:
+          type: string
+        enforced:
+          type: boolean
+        risk_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        risk_tier:
+          $ref: '#/components/schemas/RiskTier'
+        action_hint:
+          $ref: '#/components/schemas/ActionHint'
+        reason_codes:
+          type: array
+          items:
+            type: string
+        attestation:
+          type: object
+          properties:
+            tier:
+              type: string
+            provider:
+              type: string
+            key_id:
+              type: string
+            hardware_backed:
+              type: boolean
+            device_integrity:
+              type: string
+        device:
+          type: object
+          required:
+            - device_id
+            - match_method
+            - match_confidence
+            - reputation
+            - reinstall_count_30d
+            - distinct_subjects_24h
+            - distinct_subjects_7d
+            - runtime_threats
+          properties:
+            device_id:
+              type: string
+            match_method:
+              type: string
+              enum: [ATTESTED_KEY_ID, PERSISTENT_ANCHOR, FUZZY_HARDWARE_LSH, NEW_DEVICE]
+            match_confidence:
+              type: number
+            reputation:
+              type: string
+              enum: [TRUSTED, NEUTRAL, SUSPICIOUS, BLOCKLISTED]
+            os_type:
+              type: string
+            device_model:
+              type: string
+            reinstall_count_30d:
+              type: integer
+            distinct_subjects_24h:
+              type: integer
+            distinct_subjects_7d:
+              type: integer
+            runtime_threats:
+              type: array
+              items:
+                type: string
+        behavioral:
+          type: object
+          required:
+            - human_physicality_score
+            - touch_imu_correlation
+            - bot_or_rat_probability
+            - subject_familiarity_score
+            - profile_maturity
+            - scam_coercion_score
+          properties:
+            human_physicality_score:
+              type: number
+            touch_imu_correlation:
+              type: number
+            bot_or_rat_probability:
+              type: number
+            subject_familiarity_score:
+              type: number
+            profile_maturity:
+              type: string
+              enum: [ANONYMOUS, LEARNING, ENROLLED]
+            scam_coercion_score:
+              type: number
+        correlation_id:
+          type: string
+        evaluated_at:
+          type: string
+          format: date-time
+
+    DeviceRecord:
+      type: object
+      required:
+        - device_id
+        - reputation
+        - first_seen_at
+        - last_seen_at
+        - linked_key_ids
+        - reinstall_count_30d
+        - distinct_subjects_24h
+        - distinct_subjects_7d
+      properties:
+        device_id:
+          type: string
+        reputation:
+          type: string
+          enum: [TRUSTED, NEUTRAL, SUSPICIOUS, BLOCKLISTED]
+        os_type:
+          type: string
+        device_model:
+          type: string
+        simhash_hex:
+          type: string
+        linked_key_ids:
+          type: array
+          items:
+            type: string
+        reinstall_count_30d:
+          type: integer
+        distinct_subjects_24h:
+          type: integer
+        distinct_subjects_7d:
+          type: integer
+        first_seen_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+
+    JWKS:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [kty, crv, kid, use, alg, x, y]
+            properties:
+              kty:
+                type: string
+              crv:
+                type: string
+              kid:
+                type: string
+              use:
+                type: string
+              alg:
+                type: string
+              x:
+                type: string
+              y:
+                type: string

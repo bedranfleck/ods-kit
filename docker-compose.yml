@@ -1,0 +1,33 @@
+services:
+  attestkit:
+    image: ghcr.io/bedranfleck/attest-kit:0.1.0
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redis
+      - postgres
+
+  odskit:
+    build: .
+    ports:
+      - "8081:8081"
+    environment:
+      ODSKIT_PRIVATE_KEY_HEX: "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+      ODSKIT_POLICY_PATH: "/etc/odskit/policy.yaml"
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: odskit
+      POSTGRES_PASSWORD: odskit_local_dev
+      POSTGRES_DB: odskit
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"

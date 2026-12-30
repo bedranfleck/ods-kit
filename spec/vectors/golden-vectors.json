@@ -1,0 +1,73 @@
+{
+  "version": "odskit-v1",
+  "hpke_envelope": {
+    "recipient_sk_hex": "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+    "recipient_pk_hex": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
+    "ephemeral_sk_hex": "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb",
+    "ephemeral_pk_hex": "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
+    "shared_secret_hex": "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742",
+    "aead_key_hex": "198f849d57a3fff49f3431591971e57cad2e619c0e3b3bfb04e17649be14618a",
+    "aead_nonce_hex": "48aac8541447e02e09961ef0",
+    "kid": "k1",
+    "timestamp_ms": 1767106800123,
+    "app_id": "com.acme.fintech",
+    "attest_provider": "android_key_attestation",
+    "attest_key_id": "r8K2mN9pQ4vX7zL1wB5cE3fH6jK0mP2sT5uV8xZ1aC4",
+    "aad_utf8": "odskit-v1\nk1\n1767106800123\ncom.acme.fintech\nandroid_key_attestation\nr8K2mN9pQ4vX7zL1wB5cE3fH6jK0mP2sT5uV8xZ1aC4",
+    "plaintext_cbor_hex": "a2015000112233445566778899aabbccddeeff02656c6f67696e",
+    "wire_b64url": "AQJrMQAAAZtvxen73p7bfXt9wbTTW2HC7OQ1Nz-DQ8hbeGdNrfx-FG-IK08UNkGKaAbDPoE_exKrrZouWG0a2UWs5VqGsrIKkgdKExAyeKzA3xNATVA"
+  },
+  "simhash_128": [
+    {
+      "name": "pixel9pro_br",
+      "input": {
+        "os_type": "android",
+        "device_model": "Pixel 9 Pro",
+        "cpu_cores": 8,
+        "ram_mb_bucket": 16384,
+        "storage_gb_bucket": 256,
+        "screen_width": 1344,
+        "screen_height": 2992,
+        "refresh_hz": 120,
+        "gpu_renderer": "Mali-G715",
+        "timezone_offset_min": -180,
+        "locale": "pt-BR"
+      },
+      "expected_hex": "efd24c30248eea75820bfeadbda60854"
+    },
+    {
+      "name": "pixel9pro_factory_reset_tz_locale_changed",
+      "input": {
+        "os_type": "android",
+        "device_model": "Pixel 9 Pro",
+        "cpu_cores": 8,
+        "ram_mb_bucket": 16384,
+        "storage_gb_bucket": 256,
+        "screen_width": 1344,
+        "screen_height": 2992,
+        "refresh_hz": 120,
+        "gpu_renderer": "Mali-G715",
+        "timezone_offset_min": 0,
+        "locale": "en-US"
+      },
+      "expected_hex": "aff34c7024ae6a75020bfeadbda62014"
+    },
+    {
+      "name": "iphone16pro_br",
+      "input": {
+        "os_type": "ios",
+        "device_model": "iPhone17,1",
+        "cpu_cores": 6,
+        "ram_mb_bucket": 8192,
+        "storage_gb_bucket": 256,
+        "screen_width": 1206,
+        "screen_height": 2622,
+        "refresh_hz": 120,
+        "gpu_renderer": "Apple GPU Family 9",
+        "timezone_offset_min": -180,
+        "locale": "pt-BR"
+      },
+      "expected_hex": "01137051a0597575a9911f3b07acadb0"
+    }
+  ]
+}
