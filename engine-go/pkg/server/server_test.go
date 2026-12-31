@@ -87,16 +87,23 @@ func TestOpenAPI31EndpointsErrorBranchesAndMiddleware(t *testing.T) {
 		t.Fatalf("expected 404 on missing device, got %d", rec.Code)
 	}
 
-	// 2. Valid POST /v1/evaluate (with AttestKit verdict from context!)
+	// 2. Issue dynamic probe challenge via POST /v1/challenges/probes & evaluate
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest("POST", "/v1/challenges/probes", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"challenge_id"`) {
+		t.Fatalf("probe challenge endpoint failed: %d %s", rec.Code, rec.Body.String())
+	}
+
 	nowMs := uint64(time.Now().UTC().UnixMilli())
 	p := model.TelemetryPayload{
-		FrameNonce: randNonce(),
-		Action:     "signup",
-		SDKVersion: "0.1.0",
-		OSType:     "ios",
-		Hardware:   model.HardwareSignals{DeviceModel: "iPhone17,1", CPUCores: 6},
-		Integrity:  model.IntegritySignals{LibcSyscallConsistent: true},
-		Behavioral: model.BehavioralSignals{TouchCount: 10, ContactAreaStd: 1.5, TouchIMUCorrelation: 0.8},
+		FrameNonce:       randNonce(),
+		Action:           "signup",
+		SDKVersion:       "0.1.0",
+		OSType:           "ios",
+		Hardware:         model.HardwareSignals{DeviceModel: "iPhone17,1", CPUCores: 6},
+		Integrity:        model.IntegritySignals{LibcSyscallConsistent: true},
+		Behavioral:       model.BehavioralSignals{TouchCount: 10, ContactAreaStd: 1.5, TouchIMUCorrelation: 0.8},
+		ProbeChallengeID: "invalid_probe_to_exercise_penalty",
 	}
 	wire, _ := envelope.Seal("k1", pk, nowMs, "TEAM.com.social", "ios_app_attest", "ios_k1", p)
 	evalBody, _ := json.Marshal(map[string]any{

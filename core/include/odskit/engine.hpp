@@ -26,6 +26,7 @@ public:
     void set_platform_integrity_flags(uint64_t extra_flags);
     void set_session_context(SessionContext ctx);
     void record_app_background_switch();
+    void set_probe_challenge(ProbeChallenge challenge);
 
     /// Snapshots current behavioral window + integrity probes, binds AttestKit key_id into AAD,
     /// and returns a BASE64URL_NOPAD odskit-hpke-v1 wire string ready for X-ODS-Telemetry.
@@ -59,6 +60,7 @@ private:
     uint64_t platform_extra_flags_{0};
     SessionContext session_ctx_;
     std::vector<uint64_t> switch_timestamps_ms_;
+    ProbeChallenge active_probe_{};
 };
 
 } // namespace odskit

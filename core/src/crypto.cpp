@@ -703,6 +703,25 @@ std::string build_canonical_aad(
     return aad;
 }
 
+std::array<uint8_t, 32> compute_probe_response(
+    std::string_view nonce,
+    uint64_t probe_mask,
+    uint64_t integrity_flags,
+    bool libc_syscall_consistent,
+    const std::array<uint8_t, 16>& simhash_128
+) {
+    uint8_t msg[16 + 8 + 1 + 16];
+    std::memcpy(msg, "odskit-probe-v1:", 16);
+    store_be64(msg + 16, integrity_flags & probe_mask);
+    msg[24] = libc_syscall_consistent ? 1U : 0U;
+    std::memcpy(msg + 25, simhash_128.data(), 16);
+
+    return hmac_sha256(
+        std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(nonce.data()), nonce.size()),
+        std::span<const uint8_t>(msg, sizeof(msg))
+    );
+}
+
 std::string seal_envelope_with_ephemeral(
     std::string_view kid,
     const std::array<uint8_t, 32>& recipient_pk,
@@ -711,7 +730,8 @@ std::string seal_envelope_with_ephemeral(
     std::string_view app_id,
     std::string_view attest_provider,
     std::string_view attest_key_id,
-    std::span<const uint8_t> plaintext_cbor
+    std::span<const uint8_t> plaintext_cbor,
+    std::string_view deployment_salt
 ) {
     if (kid.empty() || kid.size() > 32) {
         throw std::invalid_argument("kid must be 1..32 bytes");
@@ -726,9 +746,19 @@ std::string seal_envelope_with_ephemeral(
     std::memcpy(kem_context, pk_e.data(), 32);
     std::memcpy(kem_context + 32, recipient_pk.data(), 32);
 
-    static constexpr std::string_view kSalt = "odskit-v1-kem";
+    std::string effective_salt(deployment_salt);
+#ifdef ODSKIT_DEPLOYMENT_SALT
+    if (effective_salt.empty()) {
+        effective_salt = ODSKIT_DEPLOYMENT_SALT;
+    }
+#endif
+    std::string hkdf_salt = "odskit-v1-kem";
+    if (!effective_salt.empty()) {
+        hkdf_salt += ":";
+        hkdf_salt += effective_salt;
+    }
     auto prk = hkdf_extract_sha256(
-        std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(kSalt.data()), kSalt.size()),
+        std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(hkdf_salt.data()), hkdf_salt.size()),
         dh
     );
 
@@ -777,14 +807,15 @@ std::string seal_envelope(
     std::string_view app_id,
     std::string_view attest_provider,
     std::string_view attest_key_id,
-    std::span<const uint8_t> plaintext_cbor
+    std::span<const uint8_t> plaintext_cbor,
+    std::string_view deployment_salt
 ) {
     std::array<uint8_t, 32> sk_e{};
     if (!random_bytes(sk_e)) {
         throw std::runtime_error("CSPRNG failure generating ephemeral X25519 key");
     }
     return seal_envelope_with_ephemeral(
-        kid, recipient_pk, sk_e, timestamp_ms, app_id, attest_provider, attest_key_id, plaintext_cbor
+        kid, recipient_pk, sk_e, timestamp_ms, app_id, attest_provider, attest_key_id, plaintext_cbor, deployment_salt
     );
 }
 

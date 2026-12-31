@@ -87,6 +87,13 @@ void odskit_engine_push_key(
     uint64_t up_timestamp_us
 );
 
+void odskit_engine_set_probe_challenge(
+    odskit_engine_t* engine,
+    const char* challenge_id,
+    const char* nonce,
+    uint64_t probe_mask
+);
+
 /* Returns newly heap-allocated NUL-terminated BASE64URL_NOPAD string; free with odskit_string_free(). */
 char* odskit_engine_collect_and_seal(
     odskit_engine_t* engine,

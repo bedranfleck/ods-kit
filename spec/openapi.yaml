@@ -62,6 +62,29 @@ paths:
         '401':
           $ref: '#/components/responses/ErrorResponse'
 
+  /v1/challenges/probes:
+    post:
+      operationId: issueProbeChallenge
+      summary: Issue a stateless HMAC-signed dynamic runtime probe challenge
+      responses:
+        '200':
+          description: Dynamic probe challenge issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge_id, nonce, probe_mask, expires_at]
+                properties:
+                  challenge_id:
+                    type: string
+                  nonce:
+                    type: string
+                  probe_mask:
+                    type: integer
+                  expires_at:
+                    type: integer
+                    format: int64
+
   /v1/feedback:
     post:
       operationId: recordFeedback

@@ -1,0 +1,29 @@
+{
+  "title": "ODS-Kit Device Intelligence & Behavioral Risk",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Evaluations by Risk Tier & Action Hint",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (risk_tier, action_hint) (rate(odskit_evaluations_total[5m]))",
+          "legendFormat": "{{risk_tier}} / {{action_hint}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Envelope & Replay Rejections by Error Code",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum by (code) (rate(odskit_errors_total[5m]))",
+          "legendFormat": "{{code}}"
+        }
+      ]
+    }
+  ]
+}

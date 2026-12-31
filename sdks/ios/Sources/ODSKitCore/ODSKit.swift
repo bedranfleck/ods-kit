@@ -94,7 +94,7 @@ public final class ODSKit: @unchecked Sendable {
             throw NSError(domain: "dev.odskit", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to initialize C++20 ODSKit engine"])
         }
         self.handle = validHandle
-        collectPlatformProfile()
+        collectPlatformProfile(appID: config.appID)
     }
 
     deinit {
@@ -166,11 +166,20 @@ public final class ODSKit: @unchecked Sendable {
         return String(cString: ptr)
     }
 
-    private func collectPlatformProfile() {
+    public func setProbeChallenge(challengeID: String, nonce: String, probeMask: UInt64) {
+        challengeID.withCString { cidCStr in
+            nonce.withCString { nonceCStr in
+                odskit_engine_set_probe_challenge(handle, cidCStr, nonceCStr, probeMask)
+            }
+        }
+    }
+
+    private func collectPlatformProfile(appID: String) {
         let cores = UInt32(ProcessInfo.processInfo.processorCount)
         let ramMB = UInt32((ProcessInfo.processInfo.physicalMemory / (1024 * 1024 * 512)) * 512)
         let tzMin = Int32(TimeZone.current.secondsFromGMT() / 60)
         let loc = Locale.current.identifier
+        let keychainHash = KeychainAnchorStore.loadOrCreateAnchorHash(appID: appID)
 
         #if canImport(UIKit)
         let osVer = UIDevice.current.systemVersion
@@ -214,14 +223,16 @@ public final class ODSKit: @unchecked Sendable {
             }
         }
 
-        vendorHash.withCString { vCStr in
-            "".withCString { emptyCStr in
-                var anc = odskit_anchors_t(
-                    keychain_or_blockstore_id: emptyCStr,
-                    drm_device_id: emptyCStr,
-                    vendor_id: vCStr
-                )
-                odskit_engine_set_anchors(handle, &anc)
+        keychainHash.withCString { kcCStr in
+            vendorHash.withCString { vCStr in
+                "".withCString { emptyCStr in
+                    var anc = odskit_anchors_t(
+                        keychain_or_blockstore_id: kcCStr,
+                        drm_device_id: emptyCStr,
+                        vendor_id: vCStr
+                    )
+                    odskit_engine_set_anchors(handle, &anc)
+                }
             }
         }
     }

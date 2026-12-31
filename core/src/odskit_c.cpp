@@ -146,6 +146,20 @@ void odskit_engine_push_key(
     engine->impl->push_key(k);
 }
 
+void odskit_engine_set_probe_challenge(
+    odskit_engine_t* engine,
+    const char* challenge_id,
+    const char* nonce,
+    uint64_t probe_mask
+) {
+    if (engine == nullptr) return;
+    odskit::ProbeChallenge ch;
+    ch.challenge_id = safe_str(challenge_id);
+    ch.nonce = safe_str(nonce);
+    ch.probe_mask = probe_mask;
+    engine->impl->set_probe_challenge(std::move(ch));
+}
+
 char* odskit_engine_collect_and_seal(
     odskit_engine_t* engine,
     const char* action,

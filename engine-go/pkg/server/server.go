@@ -104,6 +104,7 @@ func New(eng *engine.Engine) *Server {
 	}
 	s.mux.HandleFunc("POST /v1/evaluate", s.handleEvaluate)
 	s.mux.HandleFunc("POST /v1/tokens", s.handleMintToken)
+	s.mux.HandleFunc("POST /v1/challenges/probes", s.handleProbeChallenge)
 	s.mux.HandleFunc("POST /v1/feedback", s.handleFeedback)
 	s.mux.HandleFunc("GET /v1/devices/{device_id}", s.handleGetDevice)
 	s.mux.HandleFunc("DELETE /v1/subjects/{subject_hash}", s.handleDeleteSubject)
@@ -111,6 +112,15 @@ func New(eng *engine.Engine) *Server {
 	s.mux.HandleFunc("GET /healthz", s.handleHealthz)
 	s.mux.HandleFunc("GET /metrics", s.handleMetrics)
 	return s
+}
+
+func (s *Server) handleProbeChallenge(w http.ResponseWriter, _ *http.Request) {
+	ch, err := s.eng.IssueProbeChallenge()
+	if err != nil {
+		s.writeError(w, 500, model.ErrInvalidEnvelope, "failed to issue probe challenge")
+		return
+	}
+	writeJSON(w, http.StatusOK, ch)
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

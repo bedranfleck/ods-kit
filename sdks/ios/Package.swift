@@ -12,6 +12,10 @@ let package = Package(
             name: "ODSKitCore",
             targets: ["ODSKitCore"]
         ),
+        .library(
+            name: "ODSKitURLSession",
+            targets: ["ODSKitURLSession"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/bedranfleck/attest-kit.git", from: "0.1.0"),
@@ -40,9 +44,17 @@ let package = Package(
                 .copy("Resources/PrivacyInfo.xcprivacy"),
             ]
         ),
+        .target(
+            name: "ODSKitURLSession",
+            dependencies: [
+                "ODSKitCore",
+                .product(name: "AttestKitCore", package: "attest-kit", condition: .when(platforms: [.iOS, .macOS])),
+            ],
+            path: "Sources/ODSKitURLSession"
+        ),
         .testTarget(
             name: "ODSKitTests",
-            dependencies: ["ODSKitCore"],
+            dependencies: ["ODSKitCore", "ODSKitURLSession"],
             path: "Tests/ODSKitTests"
         ),
     ],

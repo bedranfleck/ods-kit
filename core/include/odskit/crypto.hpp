@@ -53,6 +53,15 @@ std::string build_canonical_aad(
     std::string_view attest_key_id
 );
 
+/// Computes the 32-byte HMAC-SHA256 dynamic probe challenge response digest.
+std::array<uint8_t, 32> compute_probe_response(
+    std::string_view nonce,
+    uint64_t probe_mask,
+    uint64_t integrity_flags,
+    bool libc_syscall_consistent,
+    const std::array<uint8_t, 16>& simhash_128
+);
+
 /// Seals CBOR telemetry bytes into an odskit-hpke-v1 BASE64URL_NOPAD wire string.
 std::string seal_envelope_with_ephemeral(
     std::string_view kid,
@@ -62,7 +71,8 @@ std::string seal_envelope_with_ephemeral(
     std::string_view app_id,
     std::string_view attest_provider,
     std::string_view attest_key_id,
-    std::span<const uint8_t> plaintext_cbor
+    std::span<const uint8_t> plaintext_cbor,
+    std::string_view deployment_salt = ""
 );
 
 std::string seal_envelope(
@@ -72,7 +82,8 @@ std::string seal_envelope(
     std::string_view app_id,
     std::string_view attest_provider,
     std::string_view attest_key_id,
-    std::span<const uint8_t> plaintext_cbor
+    std::span<const uint8_t> plaintext_cbor,
+    std::string_view deployment_salt = ""
 );
 
 } // namespace odskit::crypto

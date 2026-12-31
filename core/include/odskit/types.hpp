@@ -138,11 +138,18 @@ struct AttestBinding {
     std::string key_id;   // Base64url-unpadded AttestKit key_id or ""
 };
 
+struct ProbeChallenge {
+    std::string challenge_id;
+    std::string nonce;
+    uint64_t probe_mask{0};
+};
+
 struct EngineConfig {
     std::string app_id;
     std::string key_id; // Server HPKE recipient kid, e.g. "k1"
     std::array<uint8_t, 32> server_public_key{};
     std::string sdk_version{"0.1.0"};
+    std::string deployment_salt{};
 };
 
 } // namespace odskit
