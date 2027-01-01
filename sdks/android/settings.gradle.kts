@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "odskit-android"
 include(":core")
+include(":okhttp")

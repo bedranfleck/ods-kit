@@ -17,6 +17,7 @@ import (
 	"github.com/bedranfleck/ods-kit/engine-go/pkg/behavioral"
 	"github.com/bedranfleck/ods-kit/engine-go/pkg/envelope"
 	"github.com/bedranfleck/ods-kit/engine-go/pkg/model"
+	"github.com/bedranfleck/ods-kit/engine-go/pkg/probe"
 	"github.com/bedranfleck/ods-kit/engine-go/pkg/store"
 )
 
@@ -33,6 +34,7 @@ func (e *EvalError) Error() string {
 type Config struct {
 	Keys        *envelope.KeyRing
 	TokenSigner *envelope.TokenSigner
+	Probes      *probe.Manager
 	Store       store.Store
 	Policy      *model.Policy
 	Now         func() time.Time
@@ -59,6 +61,13 @@ func New(cfg Config) (*Engine, error) {
 		}
 		cfg.TokenSigner = ts
 	}
+	if cfg.Probes == nil {
+		pm, err := probe.NewManager(nil, 2*time.Minute)
+		if err != nil {
+			return nil, err
+		}
+		cfg.Probes = pm
+	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
@@ -67,6 +76,9 @@ func New(cfg Config) (*Engine, error) {
 
 func (e *Engine) TokenSigner() *envelope.TokenSigner { return e.cfg.TokenSigner }
 func (e *Engine) Policy() *model.Policy               { return e.cfg.Policy }
+func (e *Engine) IssueProbeChallenge() (*probe.IssuedChallenge, error) {
+	return e.cfg.Probes.Issue(e.cfg.Now().UTC())
+}
 
 type EvaluateInput struct {
 	TelemetryB64URL string
@@ -231,6 +243,25 @@ func (e *Engine) Evaluate(ctx context.Context, in EvaluateInput) (*model.Intelli
 			riskPoints += 30
 		case "VPN_ACTIVE", "PROXY_OR_USER_CA_DETECTED":
 			riskPoints += 10
+		}
+	}
+
+	// B2. Optional Server-Issued Dynamic Probe Challenge Verification
+	if frame.Payload.ProbeChallengeID != "" || len(frame.Payload.ProbeResponse) > 0 {
+		err := e.cfg.Probes.Verify(
+			frame.Payload.ProbeChallengeID,
+			frame.Payload.ProbeNonce,
+			frame.Payload.ProbeResponse,
+			frame.Payload.Integrity.Flags,
+			frame.Payload.Integrity.LibcSyscallConsistent,
+			simHash,
+			now,
+		)
+		if err != nil {
+			riskPoints += 65
+			verdictOut.AddReason("DYNAMIC_PROBE_INVALID")
+		} else {
+			riskPoints -= 5
 		}
 	}
 

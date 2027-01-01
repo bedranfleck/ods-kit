@@ -92,7 +92,9 @@ type TelemetryPayload struct {
 	Integrity     IntegritySignals  `cbor:"8,keyasint"`
 	Behavioral    BehavioralSignals `cbor:"9,keyasint"`
 	Context       ContextSignals    `cbor:"10,keyasint"`
-	ProbeResponse []byte            `cbor:"11,keyasint,omitempty"`
+	ProbeResponse    []byte            `cbor:"11,keyasint,omitempty"`
+	ProbeChallengeID string            `cbor:"12,keyasint,omitempty"`
+	ProbeNonce       string            `cbor:"13,keyasint,omitempty"`
 }
 
 type HardwareSignals struct {

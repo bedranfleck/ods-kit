@@ -79,6 +79,11 @@ void Engine::record_app_background_switch() {
     switch_timestamps_ms_.push_back(monotonic_ms());
 }
 
+void Engine::set_probe_challenge(ProbeChallenge challenge) {
+    std::lock_guard<std::mutex> lock(state_mu_);
+    active_probe_ = std::move(challenge);
+}
+
 void Engine::drain_ring_buffers_locked() {
     const std::size_t prev_touches = touch_window_.size();
     const std::size_t prev_keys = key_window_.size();
@@ -113,6 +118,7 @@ std::string Engine::collect_and_seal(
     PersistenceAnchors anchors_copy;
     SessionContext ctx_copy;
     BehavioralSummary beh;
+    ProbeChallenge probe_copy;
     uint64_t extra_flags = 0;
 
     {
@@ -138,6 +144,8 @@ std::string Engine::collect_and_seal(
         ctx_copy.hesitation_ms = (mono_now >= last_interaction_monotonic_ms_) ? (mono_now - last_interaction_monotonic_ms_) : 0;
 
         beh = extract_behavioral_summary(touch_window_, imu_window_, key_window_);
+        probe_copy = active_probe_;
+        active_probe_ = {}; // Consume single-use probe challenge on seal
     }
 
     const auto simhash = compute_hardware_simhash128(hw_copy);
@@ -146,6 +154,21 @@ std::string Engine::collect_and_seal(
     std::array<uint8_t, 16> frame_nonce{};
     if (!crypto::random_bytes(frame_nonce)) {
         throw std::runtime_error("CSPRNG failure generating frame_nonce");
+    }
+
+    std::array<uint8_t, 32> probe_digest{};
+    std::span<const uint8_t> probe_span{};
+    const ProbeChallenge* probe_ptr = nullptr;
+    if (!probe_copy.challenge_id.empty() && !probe_copy.nonce.empty()) {
+        probe_digest = crypto::compute_probe_response(
+            probe_copy.nonce,
+            probe_copy.probe_mask,
+            integrity.flags,
+            integrity.libc_syscall_consistent,
+            simhash
+        );
+        probe_span = probe_digest;
+        probe_ptr = &probe_copy;
     }
 
     auto cbor_bytes = cbor::encode_telemetry_payload(
@@ -157,7 +180,9 @@ std::string Engine::collect_and_seal(
         anchors_copy,
         integrity,
         beh,
-        ctx_copy
+        ctx_copy,
+        probe_ptr,
+        probe_span
     );
 
     return crypto::seal_envelope(
@@ -167,7 +192,8 @@ std::string Engine::collect_and_seal(
         config_.app_id,
         attest.provider,
         attest.key_id,
-        cbor_bytes
+        cbor_bytes,
+        config_.deployment_salt
     );
 }
 

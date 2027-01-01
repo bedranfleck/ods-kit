@@ -351,12 +351,23 @@ void test_integrity_parsers_and_engine_ffi() {
     odskit_engine_push_imu(eng, 0.0f, 0.0f, 9.8f, 0.18f, 0.02f, 0.01f, 110000ULL);
     odskit_engine_push_key(eng, 1, 1, true, 150000ULL, 155000ULL);
 
+    odskit_engine_set_probe_challenge(eng, "ch_id_123.sig_abc", "nonce_xyz", 0x0fffULL);
+
     char* sealed = odskit_engine_collect_and_seal(
         eng, "wire_transfer_submit", "android_key_attestation", "key_abc123", 1767106800999ULL
     );
     REQUIRE(sealed != nullptr);
-    REQUIRE(std::strlen(sealed) > 120);
+    REQUIRE(std::strlen(sealed) > 160);
     odskit_string_free(sealed);
+
+    // Deployment salt polymorphism test
+    odskit::EngineConfig salted_cfg;
+    salted_cfg.app_id = "com.acme.bank";
+    salted_cfg.key_id = "k1";
+    salted_cfg.server_public_key = pk_r;
+    salted_cfg.deployment_salt = "tenant-salt-2026";
+    odskit::Engine salted_eng(salted_cfg);
+    REQUIRE(!salted_eng.collect_and_seal("login").empty());
 
     // Null/invalid guard branches
     REQUIRE(odskit_engine_collect_and_seal(eng, nullptr, nullptr, nullptr, 0) == nullptr);

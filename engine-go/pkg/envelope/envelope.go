@@ -34,10 +34,12 @@ var (
 	ErrAEADAuthFailed     = errors.New("envelope AEAD authentication or AttestKit AAD binding mismatch")
 )
 
-// KeyRing manages one or more server static X25519 keypairs indexed by kid.
+// KeyRing manages one or more server static X25519 keypairs indexed by kid,
+// plus an optional per-deployment build-time HKDF salt (ODSKIT_DEPLOYMENT_SALT).
 type KeyRing struct {
-	privKeys map[string][32]byte
-	pubKeys  map[string][32]byte
+	privKeys       map[string][32]byte
+	pubKeys        map[string][32]byte
+	deploymentSalt string
 }
 
 func NewKeyRing() *KeyRing {
@@ -45,6 +47,10 @@ func NewKeyRing() *KeyRing {
 		privKeys: make(map[string][32]byte),
 		pubKeys:  make(map[string][32]byte),
 	}
+}
+
+func (kr *KeyRing) SetDeploymentSalt(salt string) {
+	kr.deploymentSalt = salt
 }
 
 func (kr *KeyRing) AddPrivateKey(kid string, sk [32]byte) error {
@@ -101,12 +107,16 @@ func BuildCanonicalAAD(kid string, timestampMs uint64, appID, attestProvider, at
 	return []byte(b.String()), nil
 }
 
-func deriveAEADKeyAndNonce(dh, pkE, pkR [32]byte) ([]byte, []byte, error) {
+func deriveAEADKeyAndNonce(dh, pkE, pkR [32]byte, deploymentSalt string) ([]byte, []byte, error) {
 	var kemCtx [64]byte
 	copy(kemCtx[0:32], pkE[:])
 	copy(kemCtx[32:64], pkR[:])
 
-	prk := hkdf.Extract(sha256.New, dh[:], []byte("odskit-v1-kem"))
+	hkdfSalt := "odskit-v1-kem"
+	if deploymentSalt != "" {
+		hkdfSalt += ":" + deploymentSalt
+	}
+	prk := hkdf.Extract(sha256.New, dh[:], []byte(hkdfSalt))
 
 	keyInfo := append([]byte("odskit-v1-key"), kemCtx[:]...)
 	nonceInfo := append([]byte("odskit-v1-nonce"), kemCtx[:]...)
@@ -170,7 +180,7 @@ func (kr *KeyRing) UnsealRaw(wireB64URL, appID, attestProvider, attestKeyID stri
 	var dh [32]byte
 	copy(dh[:], dhSlice)
 
-	aeadKey, aeadNonce, err := deriveAEADKeyAndNonce(dh, pkE, pkR)
+	aeadKey, aeadNonce, err := deriveAEADKeyAndNonce(dh, pkE, pkR, kr.deploymentSalt)
 	if err != nil {
 		return "", 0, nil, err
 	}
@@ -214,6 +224,10 @@ func (kr *KeyRing) Unseal(wireB64URL, appID, attestProvider, attestKeyID string)
 
 // Seal encrypts a TelemetryPayload into a BASE64URL_NOPAD odskit-hpke-v1 frame (for tests & SDK simulators).
 func Seal(kid string, recipientPK [32]byte, timestampMs uint64, appID, attestProvider, attestKeyID string, payload model.TelemetryPayload) (string, error) {
+	return SealWithSalt(kid, recipientPK, timestampMs, appID, attestProvider, attestKeyID, "", payload)
+}
+
+func SealWithSalt(kid string, recipientPK [32]byte, timestampMs uint64, appID, attestProvider, attestKeyID, deploymentSalt string, payload model.TelemetryPayload) (string, error) {
 	pt, err := cbor.Marshal(payload)
 	if err != nil {
 		return "", err
@@ -222,10 +236,14 @@ func Seal(kid string, recipientPK [32]byte, timestampMs uint64, appID, attestPro
 	if _, err := io.ReadFull(rand.Reader, skE[:]); err != nil {
 		return "", err
 	}
-	return SealRawWithEphemeral(kid, recipientPK, skE, timestampMs, appID, attestProvider, attestKeyID, pt)
+	return sealRawWithEphemeralAndSalt(kid, recipientPK, skE, timestampMs, appID, attestProvider, attestKeyID, deploymentSalt, pt)
 }
 
 func SealRawWithEphemeral(kid string, recipientPK, ephemeralSK [32]byte, timestampMs uint64, appID, attestProvider, attestKeyID string, plaintext []byte) (string, error) {
+	return sealRawWithEphemeralAndSalt(kid, recipientPK, ephemeralSK, timestampMs, appID, attestProvider, attestKeyID, "", plaintext)
+}
+
+func sealRawWithEphemeralAndSalt(kid string, recipientPK, ephemeralSK [32]byte, timestampMs uint64, appID, attestProvider, attestKeyID, deploymentSalt string, plaintext []byte) (string, error) {
 	if len(kid) < 1 || len(kid) > 32 {
 		return "", errors.New("kid must be 1..32 bytes")
 	}
@@ -241,7 +259,7 @@ func SealRawWithEphemeral(kid string, recipientPK, ephemeralSK [32]byte, timesta
 	copy(pkE[:], pkESlice)
 	copy(dh[:], dhSlice)
 
-	aeadKey, aeadNonce, err := deriveAEADKeyAndNonce(dh, pkE, recipientPK)
+	aeadKey, aeadNonce, err := deriveAEADKeyAndNonce(dh, pkE, recipientPK, deploymentSalt)
 	if err != nil {
 		return "", err
 	}

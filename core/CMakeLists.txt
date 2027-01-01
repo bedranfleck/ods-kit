@@ -9,6 +9,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(ODSKIT_BUILD_SHARED "Build shared FFI library for dart:ffi / dynamic linking" ON)
 option(ODSKIT_BUILD_TESTS "Build C++20 unit & golden vector tests" ON)
 option(ODSKIT_ENABLE_COVERAGE "Enable gcov/llvm-cov code coverage instrumentation" OFF)
+set(ODSKIT_DEPLOYMENT_SALT "" CACHE STRING "Optional per-tenant compile-time HKDF polymorphism salt")
 
 if(ODSKIT_ENABLE_COVERAGE AND (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang"))
     add_compile_options(--coverage -O0 -g)
@@ -30,6 +31,7 @@ target_include_directories(odskit_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
 )
+target_compile_definitions(odskit_core PUBLIC ODSKIT_DEPLOYMENT_SALT="${ODSKIT_DEPLOYMENT_SALT}")
 target_compile_options(odskit_core PRIVATE -Wall -Wextra -Wpedantic)
 
 if(APPLE)

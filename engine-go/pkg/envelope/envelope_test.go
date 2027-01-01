@@ -106,6 +106,20 @@ func TestHPKEGoldenVectorsAndRoundtrip(t *testing.T) {
 		t.Fatalf("unseal full failed: %v", err)
 	}
 
+	// Deployment salt polymorphism test
+	saltedWire, err := envelope.SealWithSalt("k2", genPK, 1767106900000, "TEAM.com.shop", "", "", "acme-salt-v1", fullPayload)
+	if err != nil {
+		t.Fatalf("seal with salt: %v", err)
+	}
+	if _, err := kr.Unseal(saltedWire, "TEAM.com.shop", "", ""); !errors.Is(err, envelope.ErrAEADAuthFailed) {
+		t.Fatalf("expected unsalted keyring to reject salted envelope, got %v", err)
+	}
+	kr.SetDeploymentSalt("acme-salt-v1")
+	if _, err := kr.Unseal(saltedWire, "TEAM.com.shop", "", ""); err != nil {
+		t.Fatalf("expected matching salt keyring to unseal: %v", err)
+	}
+	kr.SetDeploymentSalt("")
+
 	// Error edge cases
 	if err := kr.AddPrivateKey("bad\nkid", skR); err == nil {
 		t.Fatal("expected invalid kid error")

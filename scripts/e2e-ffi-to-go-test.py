@@ -92,6 +92,9 @@ def main() -> int:
         ctypes.c_void_p, ctypes.c_uint8, ctypes.c_uint8,
         ctypes.c_bool, ctypes.c_uint64, ctypes.c_uint64,
     ]
+    lib.odskit_engine_set_probe_challenge.argtypes = [
+        ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint64,
+    ]
     lib.odskit_engine_collect_and_seal.argtypes = [
         ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint64,
     ]
@@ -226,7 +229,31 @@ def main() -> int:
         assert code == 200 and body_bot["action_hint"] == "BLOCK" and body_bot["risk_tier"] == "CRITICAL", f"Expected BLOCK: {body_bot}"
         print(f"  [PASS] Scenario 4 (Frida + Rooted Emulator Bot Blocked): tier={body_bot['risk_tier']} action={body_bot['action_hint']} score={body_bot['risk_score']}")
 
-        print("\n=== ALL C++20 FFI -> GO OPENAPI 3.1 E2E SCENARIOS PASSED ===")
+        # --- Scenario 5: Server-Driven Dynamic Probe Challenge Roundtrip ---
+        p_code, probe_ch = post_json(f"{base_url}/v1/challenges/probes", {})
+        assert p_code == 200 and "challenge_id" in probe_ch, f"Probe challenge failed: {p_code} {probe_ch}"
+
+        eng_probe = lib.odskit_engine_create(ctypes.byref(cfg))
+        lib.odskit_engine_set_hardware(eng_probe, ctypes.byref(hw))
+        lib.odskit_engine_set_probe_challenge(
+            eng_probe,
+            probe_ch["challenge_id"].encode("utf-8"),
+            probe_ch["nonce"].encode("utf-8"),
+            int(probe_ch["probe_mask"]),
+        )
+        ptr5 = lib.odskit_engine_collect_and_seal(eng_probe, b"login", b"", b"", 0)
+        wire_probe = ctypes.cast(ptr5, ctypes.c_char_p).value.decode("ascii")
+        lib.odskit_string_free(ptr5)
+        lib.odskit_engine_destroy(eng_probe)
+
+        code5, body5 = post_json(f"{base_url}/v1/evaluate", {
+            "telemetry": wire_probe,
+            "app_id": "com.acme.fintech",
+        })
+        assert code5 == 200 and "DYNAMIC_PROBE_INVALID" not in body5["reason_codes"] and body5["action_hint"] == "ALLOW", f"Probe verification failed: {body5}"
+        print(f"  [PASS] Scenario 5 (Dynamic Probe Challenge Roundtrip):   tier={body5['risk_tier']} action={body5['action_hint']} mask={hex(probe_ch['probe_mask'])}")
+
+        print("\n=== ALL 5 C++20 FFI -> GO OPENAPI 3.1 E2E SCENARIOS PASSED ===")
         return 0
     finally:
         proc.terminate()

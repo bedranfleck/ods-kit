@@ -80,10 +80,13 @@ std::vector<uint8_t> encode_telemetry_payload(
     const PersistenceAnchors& anchors,
     const IntegrityReport& integrity,
     const BehavioralSummary& behavioral,
-    const SessionContext& ctx
+    const SessionContext& ctx,
+    const ProbeChallenge* probe_challenge,
+    std::span<const uint8_t> probe_response
 ) {
+    const bool has_probe = (probe_challenge != nullptr && !probe_challenge->challenge_id.empty() && !probe_response.empty());
     Encoder enc;
-    enc.write_map_header(10);
+    enc.write_map_header(has_probe ? 13 : 10);
 
     // 1: frame_nonce
     enc.write_uint(1);
@@ -171,6 +174,12 @@ std::vector<uint8_t> encode_telemetry_payload(
     enc.write_uint(3); enc.write_uint(ctx.app_switch_count_60s);
     enc.write_uint(4); enc.write_uint(ctx.session_duration_ms);
     enc.write_uint(5); enc.write_uint(ctx.hesitation_ms);
+
+    if (has_probe) {
+        enc.write_uint(11); enc.write_bytes(probe_response);
+        enc.write_uint(12); enc.write_text(probe_challenge->challenge_id);
+        enc.write_uint(13); enc.write_text(probe_challenge->nonce);
+    }
 
     return enc.take();
 }

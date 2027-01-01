@@ -37,7 +37,9 @@ std::vector<uint8_t> encode_telemetry_payload(
     const PersistenceAnchors& anchors,
     const IntegrityReport& integrity,
     const BehavioralSummary& behavioral,
-    const SessionContext& ctx
+    const SessionContext& ctx,
+    const ProbeChallenge* probe_challenge = nullptr,
+    std::span<const uint8_t> probe_response = {}
 );
 
 } // namespace odskit::cbor
